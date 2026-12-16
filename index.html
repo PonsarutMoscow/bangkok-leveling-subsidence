@@ -133,6 +133,9 @@
       outline: none;
       transition: all 0.2s;
     }
+    select { max-width: 100%; }
+    label:has(select) { max-width: 100%; }
+    .main-grid > * { min-width: 0; }
     select:focus, input:focus {
       border-color: #d4af37;
       box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
@@ -253,6 +256,27 @@
     button.view-tab { cursor: pointer; font-size: 12px; padding: 5px 12px; }
     button.view-tab.active { background: #d4af37; border-color: #d4af37; color: #07111e; font-weight: 700; }
     #allView .leaflet-tooltip { font-size: 12px; color: #07111e; }
+    .type-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 10px; }
+    .type-card { background: rgba(9, 27, 48, 0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px; font-size: 12px; color: #cbd5e1; }
+    .type-card b { color: #f8fafc; }
+    .range-bar { position: relative; height: 18px; margin: 6px 0; }
+    .range-bar i { position: absolute; display: block; }
+    .ip-half { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+    .ip-half + .ip-half { margin-top: 18px; padding-top: 18px; border-top: 2px solid rgba(212, 175, 55, 0.5); }
+    .ip-map { height: 440px; border-radius: 12px; background: #061527; border: 1px solid rgba(255,255,255,0.05); color: #94a3b8; font-size: 13px; }
+    .ip-map.leaflet-container { cursor: crosshair; }
+    .ip-map .leaflet-tooltip { font-size: 12px; color: #07111e; }
+    .ip-side { font-size: 13px; color: #cbd5e1; line-height: 1.6; min-width: 0; }
+    .ip-side h3 { font-size: 15px; color: #f8fafc; margin-bottom: 6px; }
+    .ip-value { font-size: 34px; font-weight: 800; color: #f8fafc; line-height: 1.2; }
+    .ip-value small { font-size: 14px; font-weight: 400; color: #94a3b8; }
+    .ip-row { display: grid; grid-template-columns: 82px 1fr 92px; gap: 8px; align-items: center; width: 100%; padding: 3px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; text-align: left; font-size: 12px; color: #cbd5e1; }
+    .ip-row:hover { background: rgba(255,255,255,0.06); }
+    .ip-row.active { border-color: #d4af37; background: rgba(212, 175, 55, 0.1); color: #f8fafc; }
+    .ip-track { position: relative; height: 14px; }
+    .ip-track i { position: absolute; display: block; top: 0; bottom: 0; }
+    .ip-bar { width: 9px; border: 1px solid #07111e; border-radius: 3px 3px 0 0; position: absolute; bottom: 0; left: 0; }
+    @media (max-width: 1000px) { .ip-half { grid-template-columns: 1fr; } }
     .sat-legend { background: rgba(9, 27, 48, 0.9); color: #cbd5e1; border-radius: 8px; padding: 8px 12px; font-size: 11px; }
   </style>
 </head>
@@ -281,6 +305,20 @@
     <div id="kpis" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 18px;"></div>
   </header>
 
+  <section style="padding: 16px 28px 0;">
+    <div class="panel" style="padding: 14px 18px;">
+      <div class="panel-header" style="flex-wrap: wrap; gap: 8px;">
+        <div class="panel-title">อัตราการเปลี่ยนแปลงตามชนิดหมุด <span>(Average / Min / Max)</span></div>
+        <div style="font-size: 13px; color: #94a3b8;">
+          <label for="typePeriod">ช่วงปี:</label>
+          <select id="typePeriod" onchange="renderTypes()" style="padding: 4px 10px; font-size: 12px;"></select>
+        </div>
+      </div>
+      <div id="typeStrip" class="type-strip"></div>
+      <p id="typeNote" style="font-size: 12px; color: #94a3b8; margin-top: 10px;"></p>
+    </div>
+  </section>
+
   <div style="padding: 16px 28px 0; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: space-between;">
     <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
       <label style="font-size: 13px; color: #94a3b8;" for="searchInput">ค้นหาหมุด/สถานที่:</label>
@@ -304,6 +342,7 @@
         </div>
       </div>
       <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;" id="mapHint"></div>
+      <div id="ipQuick" style="display: none; font-size: 13px; color: #f8fafc; background: rgba(212,175,55,0.12); border: 1px solid rgba(212,175,55,0.5); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px;"></div>
       <div class="map-container" id="allView" style="display: none;"></div>
       <div class="map-container" id="satView" style="display: none;">
         <iframe id="satFrame" title="ภาพดาวเทียม Google ของหมุดที่เลือก" style="width: 100%; height: 100%; border: 0;" allowfullscreen referrerpolicy="no-referrer"></iframe>
@@ -364,6 +403,32 @@
       </div>
     </div>
   </main>
+
+  <section id="interp" style="padding: 0 28px 20px;">
+    <div class="panel">
+      <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+        <div class="panel-title">อัตราการทรุดตัวโดยประมาณ <span>(Interpolation)</span></div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 13px; color: #94a3b8;">
+          <label>ใช้หมุด: <select id="ipGroup" onchange="ipChanged()" style="padding: 4px 10px; font-size: 12px;"></select></label>
+          <label>ความทึบ: <input type="range" id="ipOpacity" min="0" max="100" value="60" oninput="ipOpacityChanged()" style="width: 90px; padding: 0; vertical-align: middle;"></label>
+          <label><input type="checkbox" id="ipMarks" checked onchange="ipDrawMarks()"> แสดงหมุดที่ใช้คำนวณ</label>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #94a3b8; margin-bottom: 12px;">
+        <span>คลิกตำแหน่งใดก็ได้บนแผนที่เพื่อดูค่าโดยประมาณ แผนที่ทั้งสองเลื่อนและซูมพร้อมกัน</span>
+        <div id="ipLegend" style="width: 340px; max-width: 100%;"></div>
+      </div>
+      <div class="ip-half">
+        <div><div id="ipMapA" class="ip-map"></div></div>
+        <div class="ip-side" id="ipSideA"></div>
+      </div>
+      <div class="ip-half">
+        <div><div id="ipMapB" class="ip-map"></div></div>
+        <div class="ip-side" id="ipSideB"></div>
+      </div>
+      <p id="ipNote" style="font-size: 12px; color: #94a3b8; margin-top: 12px;"></p>
+    </div>
+  </section>
 
   <section style="padding: 0 28px 28px;">
     <div class="panel">
@@ -520,6 +585,21 @@
       shown.filter(b => b.cat === 'old').forEach(b => draw(b, false));
       shown.filter(b => b.cat !== 'old').forEach(b => draw(b, false));
       if (filteredData.includes(selected) && hasPos(selected)) draw(selected, true);
+      if (ipPoint) {
+        const p = latLngToScreen(ipPoint.lat, ipPoint.lng);
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(p.x - 9, p.y); ctx.lineTo(p.x + 9, p.y); ctx.moveTo(p.x, p.y - 9); ctx.lineTo(p.x, p.y + 9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    function screenToLatLng(x, y) {
+      const kx = Math.cos(13.85 * Math.PI / 180);
+      const scale = Math.min(mapSize.w / ((mapBounds.maxLng - mapBounds.minLng) * kx), mapSize.h / (mapBounds.maxLat - mapBounds.minLat));
+      return {
+        lng: (mapBounds.minLng + mapBounds.maxLng) / 2 + (x - pan.x - mapSize.w / 2) / zoom / (kx * scale),
+        lat: (mapBounds.minLat + mapBounds.maxLat) / 2 - (y - pan.y - mapSize.h / 2) / zoom / scale
+      };
     }
 
     function nearest(e) {
@@ -563,8 +643,10 @@
     }, { passive: false });
     canvas.addEventListener('click', e => {
       if (dragged) return;
-      const { b } = nearest(e);
-      if (b) selectBenchmark(b);
+      const { b, mx, my } = nearest(e);
+      if (b) { selectBenchmark(b); return; }
+      const g = screenToLatLng(mx, my);
+      setIpPoint(g.lat, g.lng);
     });
     function resetMapView() { pan = { x: 0, y: 0 }; zoom = 1; drawMap(); }
 
@@ -611,12 +693,14 @@
       markLayer = L.layerGroup().addTo(satMap);
       for (const b of data.filter(hasPos)) {
         const m = L.circleMarker([b.lat, b.lng], {
-          radius: b.cat === 'ct' ? 9 : 5, color: '#07111e', weight: 1, fillColor: CATS[b.cat].color, fillOpacity: 0.95
+          radius: b.cat === 'ct' ? 9 : 5, color: '#07111e', weight: 1, fillColor: CATS[b.cat].color, fillOpacity: 0.95,
+          bubblingMouseEvents: false  // a click on a mark is not a click on empty ground
         });
         m.bindTooltip(`<strong>${esc(b.id)}</strong><br>${esc(b.location)}<br>${changeText(b)}`);
         m.on('click', () => selectBenchmark(b));
         markers.set(b, m);
       }
+      satMap.on('click', e => setIpPoint(e.latlng.lat, e.latlng.lng));
       satMap.fitBounds(data.filter(hasPos).map(b => [b.lat, b.lng]), { padding: [20, 20] });
       haloLayer = L.circleMarker([13.75, 100.5], { radius: 12, color: '#ffffff', weight: 3, fill: false, interactive: false });
     }
@@ -626,6 +710,14 @@
       markLayer.clearLayers();
       filteredData.filter(hasPos).sort((a, b) => (b.cat === 'old') - (a.cat === 'old')).forEach(b => markLayer.addLayer(markers.get(b)));
       highlightSatMap();
+      drawSatPin();
+    }
+
+    let satPin = null;
+    function drawSatPin() {
+      if (!satMap) return;
+      if (satPin) satPin.remove();
+      satPin = ipPoint && L.circleMarker([ipPoint.lat, ipPoint.lng], { radius: 7, color: '#fde047', weight: 3, fill: false, interactive: false }).addTo(satMap);
     }
 
     function highlightSatMap() {
@@ -664,8 +756,8 @@
     function setMapView(view) {
       mapView = view;
       const hints = {
-        plot: 'คลิกที่หมุดเพื่อดูกราฟ / ลากเพื่อเลื่อน / ลูกกลิ้งเพื่อซูม',
-        all: 'ภาพดาวเทียม Esri พร้อมหมุดตามตัวกรอง (ต้องเชื่อมต่ออินเทอร์เน็ต) / คลิกที่หมุดเพื่อดูกราฟ',
+        plot: 'คลิกที่หมุดเพื่อดูกราฟ / คลิกพื้นที่ว่างเพื่อดูอัตราทรุดโดยประมาณ / ลากเพื่อเลื่อน / ลูกกลิ้งเพื่อซูม',
+        all: 'ภาพดาวเทียม Esri พร้อมหมุดตามตัวกรอง (ต้องเชื่อมต่ออินเทอร์เน็ต) / คลิกที่หมุดเพื่อดูกราฟ / คลิกพื้นที่ว่างเพื่อดูอัตราทรุดโดยประมาณ',
         sat: 'แสดงหมุดที่เลือก (ต้องเชื่อมต่ออินเทอร์เน็ต) / เปลี่ยนหมุดได้จากตารางหรือรายการสถานี'
       };
       for (const [name, box, tab] of [['plot', 'plotView', 'tabPlot'], ['all', 'allView', 'tabAll'], ['sat', 'satView', 'tabSat']]) {
@@ -781,6 +873,297 @@
       });
     }
 
+    // ---------- rates of change per period (mm/year, negative = subsidence) ----------
+    const FULL = { from: 2549, to: 2569, key: '2549-2569' };
+    const STEPS = YEARS.slice(1).map((to, i) => ({ from: YEARS[i], to, key: YEARS[i] + '-' + to }));
+    const PERIODS = [FULL, ...STEPS];
+    const IP_GROUPS = {
+      shallow: ['หมุดผิวดินและหมุดตื้น (ลึกไม่เกิน ~20 ม.)', ['BM', 'CI-1', 'DMR', 'TI', 'PBM', 'SBM', 'กทม', 'GPS', 'GNSS', 'อื่นๆ']],
+      dmr: ['สถานีกรมทรัพยากรน้ำบาดาล (DMR, PD, NL, NB)', ['DMR', 'PD', 'NL', 'NB']],
+      deep: ['หมุดลึก 100-200 ม. (PD, NL, NB, CI-4)', ['PD', 'NL', 'NB', 'CI-4']]
+    };
+    // steps the source review found to mix two different marks (year = end of the step)
+    const REVIEWED_OUT = { 'กทม.619': [2569], 'NL.5': [2555], 'NL.22': [2559, 2561] };
+    const IP_NEAR = 12, IP_MAX_KM = 15, IP_SMOOTH_KM = 0.5, SITE_KM = 0.15;
+    const KX = 108.1, KY = 110.6;  // km per degree around latitude 13.8
+    const kmBetween = (a, b) => Math.hypot((a.lng - b.lng) * KX, (a.lat - b.lat) * KY);
+    const medianOf = v => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+    const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+
+    function rawRate(b, per) {
+      const u = b.elevations[per.from], v = b.elevations[per.to];
+      if (!isNum(u) || !isNum(v) || b.cat === 'ct' || b.breaks.some(y => y > per.from && y <= per.to)) return null;
+      return (v - u) * 1000 / (per.to - per.from);
+    }
+    // A step is left out only when it disagrees with the mark's own history AND with its neighbours,
+    // so places that really subside fast are kept.
+    const suspects = {};
+    for (const per of STEPS) {
+      const limit = per.to - per.from >= 8 ? 15 : 30;
+      const all = data.map(b => ({ b, r: rawRate(b, per) })).filter(x => x.r !== null);
+      const placed = all.filter(x => hasPos(x.b)), typical = medianOf(all.map(x => x.r));
+      suspects[per.key] = new Set(all.filter(({ b, r }) => {
+        if ((REVIEWED_OUT[b.id] || []).includes(per.to)) return true;
+        const piece = segments(b).find(s => s.some(p => p.y === per.from));
+        const years = per.from - piece[0].y;
+        if (years >= 2 && Math.abs(r - (b.elevations[per.from] - piece[0].v) * 1000 / years) <= limit) return false;
+        if (!hasPos(b)) return Math.abs(r - typical) > limit;  // no position: compare with the whole network
+        const near = placed.filter(x => x.b !== b).map(x => [kmBetween(x.b, b), x.r]).sort((p, q) => p[0] - q[0]).slice(0, 8);
+        return Math.abs(r - medianOf(near.map(n => n[1]))) > limit;
+      }).map(x => x.b));
+    }
+    const isOut = (b, per) => per === FULL ? suspects['2561-2569'].has(b) : suspects[per.key].has(b);
+    const rateOf = (b, per) => isOut(b, per) ? null : rawRate(b, per);
+    const periodLabel = per => per.from + '-' + per.to + (per === FULL ? ' (20 ปี)' : per.to - per.from > 1 ? ` (เฉลี่ย ${per.to - per.from} ปี)` : '');
+
+    // diverging scale: red = subsidence, neutral = no change, blue = uplift
+    const RAMP = [[-30, 110, 20, 24], [-20, 168, 29, 32], [-10, 227, 73, 72], [-5, 240, 147, 143], [0, 229, 229, 224], [5, 134, 182, 239], [10, 42, 120, 214], [20, 24, 79, 149]];
+    function rampRgb(v) {
+      if (v <= RAMP[0][0]) return RAMP[0].slice(1);
+      for (let i = 1; i < RAMP.length; i++) if (v <= RAMP[i][0]) {
+        const a = RAMP[i - 1], b = RAMP[i], t = (v - a[0]) / (b[0] - a[0]);
+        return [1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * t));
+      }
+      return RAMP[RAMP.length - 1].slice(1);
+    }
+    const rampCss = v => `rgb(${rampRgb(v).join(',')})`;
+
+    // ---------- average / min / max by mark type ----------
+    function renderTypes() {
+      const per = PERIODS[Number(byId('typePeriod').value)];
+      const rows = Object.keys(TYPE_NAMES).map(t => ({ t, v: data.filter(b => b.type === t).map(b => ({ b, r: rateOf(b, per) })).filter(x => x.r !== null).sort((x, y) => x.r - y.r) }));
+      const used = rows.filter(r => r.v.length);
+      const lo = Math.min(0, ...used.map(r => r.v[0].r)), hi = Math.max(0, ...used.map(r => r.v[r.v.length - 1].r));
+      const X = v => (v - lo) / (hi - lo || 1) * 100;
+      const years = per.to - per.from;
+      byId('typeStrip').innerHTML = used.map(({ t, v }) => {
+        const a = v[0], z = v[v.length - 1], avg = mean(v.map(x => x.r));
+        return `<div class="type-card"><div style="display:flex;justify-content:space-between;gap:6px;"><b>${esc(TYPE_NAMES[t])}</b><span style="white-space:nowrap;color:#94a3b8;">${v.length} หมุด</span></div>
+          <div style="font-size:20px;font-weight:800;color:#f8fafc;">${signed(avg, 2)} <span style="font-size:12px;font-weight:400;color:#94a3b8;">มม./ปี</span></div>
+          <div style="color:#94a3b8;">ค่าเฉลี่ย รวม ${signed(avg * years, 1)} มม. ใน ${years} ปี</div>
+          <div class="range-bar" title="ช่วงต่ำสุดถึงสูงสุด จุดคือค่าเฉลี่ย เส้นตั้งคือ 0">
+            <i style="left:0;right:0;top:8px;height:2px;background:rgba(255,255,255,0.1);"></i>
+            <i style="left:${X(a.r)}%;width:${Math.max(X(z.r) - X(a.r), 0.8)}%;top:6px;height:6px;border-radius:3px;background:#5598e7;"></i>
+            <i style="left:calc(${X(0)}% - 0.5px);top:0;width:1px;height:18px;background:#94a3b8;"></i>
+            <i style="left:calc(${X(avg)}% - 5px);top:4px;width:10px;height:10px;border-radius:50%;background:#f8fafc;border:2px solid #091b30;"></i></div>
+          <div>ต่ำสุด <b>${signed(a.r, 2)}</b> ${esc(a.b.id)}</div><div>สูงสุด <b>${signed(z.r, 2)}</b> ${esc(z.b.id)}</div></div>`;
+      }).join('');
+      const none = rows.filter(r => !r.v.length && data.some(b => b.type === r.t)).map(r => r.t);
+      const out = data.filter(b => rawRate(b, per) !== null && isOut(b, per)).map(b => b.id);
+      byId('typeNote').textContent = `หน่วย มม./ปี ค่าลบคือทรุดตัว (ต่ำสุด = ทรุดมากที่สุด) | ใช้เฉพาะหมุดที่มีค่าทั้งปี ${per.from} และ ${per.to} และไม่ได้สร้างใหม่ระหว่างนั้น ไม่รวมหมุดควบคุม` +
+        (none.length ? ` | ไม่มีหมุดที่เข้าเกณฑ์: ${none.join(', ')}` : '') +
+        (out.length ? ` | ตัดออก ${out.length} หมุดที่ค่ากระโดดผิดปกติ: ${out.slice(0, 6).join(', ')}${out.length > 6 ? ' ...' : ''}` : '');
+    }
+
+    // ---------- interpolation: inverse distance weighting over survey sites ----------
+    let ipPoint = null, ipStep = STEPS.length - 1, ipMaps = null;
+    const ipCache = {};
+    function ipData(per) {
+      const group = byId('ipGroup').value, key = group + per.key;
+      if (ipCache[key]) return ipCache[key];
+      const sites = [];
+      let marks = 0;
+      for (const b of data) {
+        if (!hasPos(b) || !IP_GROUPS[group][1].includes(b.type)) continue;
+        const r = rateOf(b, per);
+        if (r === null) continue;
+        marks++;
+        const s = sites.find(o => kmBetween(o, b) < SITE_KM);
+        if (s) s.items.push({ b, r }); else sites.push({ lat: b.lat, lng: b.lng, items: [{ b, r }] });
+      }
+      for (const s of sites) { s.r = mean(s.items.map(i => i.r)); s.name = s.items.map(i => i.b.id).join(', '); }
+      const ds = { per, sites, marks, hull: convexHull(sites) };
+      // leave-one-site-out check: how far the estimate is from a site it has not seen
+      const errs = sites.length > 3 ? sites.map(s => idw(sites, s.lat, s.lng, s).r - s.r) : [];
+      ds.rmse = errs.length ? Math.sqrt(mean(errs.map(e => e * e))) : null;
+      return ipCache[key] = ds;
+    }
+    function idw(sites, lat, lng, skip) {
+      const best = [];
+      for (const s of sites) {
+        if (s === skip) continue;
+        const dx = (s.lng - lng) * KX, dy = (s.lat - lat) * KY, d2 = dx * dx + dy * dy;
+        if (best.length === IP_NEAR && d2 >= best[IP_NEAR - 1][0]) continue;
+        let i = best.length;
+        while (i > 0 && best[i - 1][0] > d2) i--;
+        best.splice(i, 0, [d2, s]);
+        if (best.length > IP_NEAR) best.pop();
+      }
+      let sw = 0, sr = 0;
+      for (const [d2, s] of best) { const w = 1 / (d2 + IP_SMOOTH_KM * IP_SMOOTH_KM); sw += w; sr += w * s.r; }
+      return { r: sr / sw, near: best.map(([d2, s]) => ({ s, km: Math.sqrt(d2) })) };
+    }
+    const cross = (o, a, b) => (a.lng - o.lng) * (b.lat - o.lat) - (a.lat - o.lat) * (b.lng - o.lng);
+    function convexHull(pts) {
+      const p = [...pts].sort((a, b) => a.lng - b.lng || a.lat - b.lat);
+      const half = list => { const h = []; for (const q of list) { while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); } h.pop(); return h; };
+      return [...half(p), ...half([...p].reverse())];
+    }
+    const inHull = (hull, q) => hull.length > 2 && hull.every((a, i) => cross(a, hull[(i + 1) % hull.length], q) >= 0);
+    // simplified shoreline of the upper Gulf, only used to leave the sea blank
+    const SHORE = [[99.98, 13.2], [99.99, 13.34], [100.06, 13.4], [100.17, 13.47], [100.28, 13.48], [100.4, 13.48], [100.5, 13.5], [100.58, 13.52], [100.62, 13.52], [100.7, 13.49], [100.82, 13.47], [100.92, 13.45], [100.97, 13.45], [100.98, 13.37], [100.94, 13.33], [100.9, 13.29], [100.9, 13.2]];
+    function inSea(lat, lng) {
+      let inside = false;
+      for (let i = 0, j = SHORE.length - 1; i < SHORE.length; j = i++) {
+        const [xi, yi] = SHORE[i], [xj, yj] = SHORE[j];
+        if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    }
+    function estimate(ds, lat, lng) {
+      if (ds.sites.length < 3) return { reason: 'มีหมุดน้อยเกินไปสำหรับช่วงปีนี้' };
+      if (inSea(lat, lng)) return { reason: 'จุดนี้อยู่ในทะเล' };
+      const e = idw(ds.sites, lat, lng);
+      if (e.near[0].km > IP_MAX_KM) return { reason: `หมุดที่ใกล้ที่สุดอยู่ไกล ${e.near[0].km.toFixed(0)} กม. เกินระยะที่ประมาณได้ (${IP_MAX_KM} กม.)` };
+      if (e.near[0].km > 3 && !inHull(ds.hull, { lat, lng })) return { reason: 'จุดนี้อยู่นอกแนวหมุดที่ใช้คำนวณ' };
+      return e;
+    }
+
+    const IP_BOX = { s: 13.2, n: 14.55, w: 99.65, e: 101.3 };
+    const mercY = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+    function ipRaster(ds) {
+      if (ds.url) return ds.url;
+      const W = 240, H = 200, cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const g = cv.getContext('2d'), img = g.createImageData(W, H);
+      const yn = mercY(IP_BOX.n), ys = mercY(IP_BOX.s);
+      for (let j = 0; j < H; j++) {
+        const lat = (2 * Math.atan(Math.exp(yn - (yn - ys) * (j + 0.5) / H)) - Math.PI / 2) * 180 / Math.PI;
+        for (let i = 0; i < W; i++) {
+          const e = estimate(ds, lat, IP_BOX.w + (IP_BOX.e - IP_BOX.w) * (i + 0.5) / W);
+          if (e.reason) continue;
+          img.data.set([...rampRgb(e.r), 255], (j * W + i) * 4);
+        }
+      }
+      g.putImageData(img, 0, 0);
+      return ds.url = cv.toDataURL();
+    }
+
+    function buildIpMaps() {
+      const make = id => {
+        byId(id).textContent = '';
+        const map = L.map(id, { preferCanvas: true, zoomSnap: 0.25 }).setView([13.85, 100.5], 9);
+        L.tileLayer(ESRI_TILES, { maxZoom: 19, attribution: 'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | Esri, Maxar, Earthstar Geographics' }).addTo(map);
+        L.control.scale({ imperial: false }).addTo(map);
+        map.on('click', e => setIpPoint(e.latlng.lat, e.latlng.lng));
+        return { map, layer: null, marks: L.layerGroup().addTo(map), pin: null };
+      };
+      ipMaps = [make('ipMapA'), make('ipMapB')];
+      let syncing = false;
+      ipMaps.forEach((m, i) => m.map.on('move', () => {
+        if (syncing) return;
+        syncing = true;
+        ipMaps[1 - i].map.setView(m.map.getCenter(), m.map.getZoom(), { animate: false });
+        syncing = false;
+      }));
+      ipDraw();
+    }
+    const ipSets = () => [ipData(FULL), ipData(STEPS[ipStep])];
+    function ipDraw() {
+      if (!ipMaps) return;
+      ipSets().forEach((ds, i) => {
+        const m = ipMaps[i];
+        if (m.layer) m.layer.remove();
+        m.layer = L.imageOverlay(ipRaster(ds), [[IP_BOX.s, IP_BOX.w], [IP_BOX.n, IP_BOX.e]], { opacity: byId('ipOpacity').value / 100, interactive: false }).addTo(m.map);
+      });
+      ipDrawMarks();
+      ipDrawPin();
+    }
+    function ipDrawMarks() {
+      if (!ipMaps) return;
+      ipSets().forEach((ds, i) => {
+        const group = ipMaps[i].marks;
+        group.clearLayers();
+        if (!byId('ipMarks').checked) return;
+        for (const s of ds.sites) {
+          const tip = `<strong>${esc(s.name)}</strong><br>${esc(s.items[0].b.location)}<br>${signed(s.r, 2)} มม./ปี`;
+          // upper map: bar height shows the rate of each station
+          const height = Math.max(3, Math.min(Math.abs(s.r) * 4, 80));
+          const mark = i === 0
+            ? L.marker([s.lat, s.lng], { bubblingMouseEvents: true, keyboard: false, icon: L.divIcon({ className: '', iconSize: [9, height], iconAnchor: [4.5, height], html: `<div class="ip-bar" style="height:${height}px;background:${s.r < 0 ? '#fde68a' : '#93c5fd'};"></div>` }) })
+            : L.circleMarker([s.lat, s.lng], { radius: 4, color: '#07111e', weight: 1, fillColor: rampCss(s.r), fillOpacity: 1 });
+          group.addLayer(mark.bindTooltip(tip));
+        }
+      });
+    }
+    function ipDrawPin() {
+      if (!ipMaps) return;
+      for (const m of ipMaps) {
+        if (m.pin) m.pin.remove();
+        m.pin = ipPoint && L.circleMarker([ipPoint.lat, ipPoint.lng], { radius: 8, color: '#fde047', weight: 3, fillColor: '#07111e', fillOpacity: 0.4, interactive: false }).addTo(m.map);
+        if (ipPoint && !m.map.getBounds().contains([ipPoint.lat, ipPoint.lng])) m.map.panTo([ipPoint.lat, ipPoint.lng], { animate: false });
+      }
+    }
+    function ipOpacityChanged() { if (ipMaps) ipMaps.forEach(m => m.layer.setOpacity(byId('ipOpacity').value / 100)); }
+    function ipChanged() { ipDraw(); renderIpSides(); }
+    function setIpStep(i) { ipStep = i; ipChanged(); }
+
+    function setIpPoint(lat, lng) {
+      ipPoint = { lat, lng };
+      drawMap(); drawSatPin(); ipDrawPin(); renderIpSides();
+    }
+
+    const errText = ds => ds.rmse === null ? '' : `±${ds.rmse.toFixed(1)}`;
+    const trend = r => Math.abs(r) < 0.05 ? 'ไม่เปลี่ยนแปลง' : r < 0 ? 'ทรุดตัว' : 'สูงขึ้น';
+    function nearHtml(e) {
+      return '<div style="color:#94a3b8;margin-top:8px;">หมุดใกล้ที่สุดที่ใช้คำนวณ</div>' + e.near.slice(0, 4).map(n =>
+        `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(n.s.name)}">${esc(n.s.name)} (${n.km.toFixed(1)} กม.)</span><span style="white-space:nowrap;">${signed(n.s.r, 2)} มม./ปี</span></div>`).join('');
+    }
+    function renderIpSides() {
+      const full = ipData(FULL), steps = STEPS.map(ipData), cur = steps[ipStep];
+      const basis = ds => `<div style="font-size:12px;color:#94a3b8;">คำนวณจาก ${ds.marks} หมุด ${ds.sites.length} จุด${ds.rmse === null ? '' : ` | ความคลาดเคลื่อน ${errText(ds)} มม./ปี`}</div>`;
+      const at = ipPoint ? `<div style="font-family:monospace;color:#38bdf8;">${ipPoint.lat.toFixed(5)} N, ${ipPoint.lng.toFixed(5)} E</div>` : '';
+      const e = ipPoint && estimate(full, ipPoint.lat, ipPoint.lng);
+      const big = (x, years) => x.reason ? `<div style="color:#fde047;margin:8px 0;">${x.reason}</div>`
+        : `<div class="ip-value">${signed(x.r, 2)} <small>มม./ปี</small></div><div>${trend(x.r)} รวม ${signed(x.r * years, 1)} มม. ใน ${years} ปี</div>`;
+      byId('ipSideA').innerHTML = `<h3>พ.ศ. 2549-2569 (ภาพรวม 20 ปี)</h3>${basis(full)}${at}` +
+        (e ? big(e, 20) + (e.reason ? '' : nearHtml(e)) : '<div style="margin-top:14px;color:#fde047;">คลิกพื้นที่ว่างบนแผนที่เพื่อดูอัตราการทรุดตัวของจุดนั้น</div>') +
+        '<div style="font-size:12px;color:#94a3b8;margin-top:8px;">ความสูงของแท่งบนแผนที่คืออัตราของแต่ละจุด แท่งเหลืองคือทรุดตัว แท่งฟ้าคือสูงขึ้น</div>';
+
+      const est = steps.map(ds => ipPoint ? estimate(ds, ipPoint.lat, ipPoint.lng) : null);
+      const max = Math.max(5, ...est.filter(x => x && !x.reason).map(x => Math.abs(x.r)));
+      const now = est[ipStep];
+      byId('ipSideB').innerHTML = `<h3>เทียบปีต่อปี: ${periodLabel(STEPS[ipStep])}</h3>${basis(cur)}` +
+        (now ? big(now, STEPS[ipStep].to - STEPS[ipStep].from) : '') +
+        `<div style="color:#94a3b8;font-size:12px;margin:6px 0 2px;">เลือกช่วงปีเพื่อเปลี่ยนแผนที่ (มม./ปี)</div>` +
+        STEPS.map((per, i) => {
+          const x = est[i], ok = x && !x.reason, w = ok ? Math.abs(x.r) / max * 50 : 0;
+          return `<button class="ip-row${i === ipStep ? ' active' : ''}" onclick="setIpStep(${i})" title="${esc(ok ? signed(x.r, 2) + ' มม./ปี ความคลาดเคลื่อน ' + errText(steps[i]) : x ? x.reason : 'แสดงแผนที่ช่วงนี้')}"><span>${per.key}</span>
+            <span class="ip-track"><i style="left:50%;width:1px;background:#94a3b8;"></i>${ok ? `<i style="${x.r < 0 ? 'right' : 'left'}:50%;width:${w}%;background:${x.r < 0 ? '#e66767' : '#3987e5'};border-radius:${x.r < 0 ? '4px 0 0 4px' : '0 4px 4px 0'};"></i>` : ''}</span>
+            <span style="text-align:right;white-space:nowrap;">${ok ? `${signed(x.r, 1)} <span style="color:#94a3b8;">${errText(steps[i])}</span>` : x ? 'ไม่มีค่า' : errText(steps[i])}</span></button>`;
+        }).join('');
+
+      const q = byId('ipQuick'), last = est[est.length - 1];
+      q.style.display = ipPoint ? '' : 'none';
+      if (ipPoint) q.innerHTML = `จุดที่คลิก: ` + (e.reason ? e.reason : `<strong>2549-2569 ${signed(e.r, 2)} มม./ปี</strong> (${trend(e.r)} รวม ${signed(e.r * 20, 0)} มม.)`) +
+        (last.reason ? '' : ` | 2561-2569 ${signed(last.r, 2)} มม./ปี`) +
+        ` <a href="#interp" style="color:#38bdf8;font-weight:600;">ดูแบบปีต่อปี</a>`;
+    }
+
+    function startInterpolation() {
+      byId('typePeriod').innerHTML = PERIODS.map((p, i) => `<option value="${i}">${periodLabel(p)}</option>`).join('');
+      byId('ipGroup').innerHTML = Object.entries(IP_GROUPS).map(([k, g]) => `<option value="${k}">${g[0]}</option>`).join('');
+      const lo = RAMP[0][0], hi = RAMP[RAMP.length - 1][0], pct = v => (v - lo) / (hi - lo) * 100;
+      byId('ipLegend').innerHTML = `<div style="height:12px;border-radius:4px;background:linear-gradient(90deg,${RAMP.map(c => `rgb(${c.slice(1).join(',')}) ${pct(c[0])}%`).join(',')});"></div>
+        <div style="position:relative;height:16px;font-size:11px;color:#cbd5e1;">${[-30, -20, -10, 0, 10, 20].map(v => `<span style="position:absolute;left:${pct(v)}%;transform:translateX(${v === lo ? '0' : v === hi ? '-100%' : '-50%'});white-space:nowrap;">${v === lo ? '≤-30' : v === hi ? '≥+20' : signed(v, 0)}</span>`).join('')}</div><div style="font-size:11px;">มม./ปี แดง = ทรุดตัว น้ำเงิน = สูงขึ้น สเกลเดียวกันทั้งสองแผนที่</div>`;
+      byId('ipNote').textContent = `วิธีคำนวณ: ถ่วงน้ำหนักตามระยะ (IDW กำลังสอง) จาก ${IP_NEAR} จุดที่ใกล้ที่สุด หมุดที่ห่างกันไม่เกิน ${SITE_KM * 1000} ม. เฉลี่ยเป็นจุดเดียว ไม่แสดงผลเมื่อหมุดใกล้ที่สุดไกลเกิน ${IP_MAX_KM} กม. หรืออยู่ในทะเล (แนวชายฝั่งโดยประมาณ) ` +
+        `| ความคลาดเคลื่อน (RMSE) ได้จากการซ่อนทีละจุดแล้วประมาณค่ากลับ | "ปีต่อปี" คือระหว่างการสำรวจที่ติดกัน ปี 2556, 2558, 2560 และ 2562-2568 ไม่มีการสำรวจ จึงเป็นอัตราเฉลี่ยของช่วงนั้น ` +
+        `| ตัดช่วงที่ค่ากระโดดต่างจากทั้งประวัติของหมุดเองและหมุดรอบข้าง (เกิน 30 มม./ปี หรือ 15 มม./ปี สำหรับช่วง 2561-2569) และช่วงที่ตรวจพบว่าค่าปนกันสองหมุด (กทม.619, NL.5, NL.22) | บางช่วง เช่น 2551-2552 ทุกชั้นความลึกเปลี่ยนไปทางเดียวกันทั้งพื้นที่ อาจมีความคลาดเคลื่อนของโครงข่ายระดับรวมอยู่ จึงควรดูภาพรวม 20 ปีประกอบ | ค่าที่ได้เป็นค่าประมาณ ไม่ใช่ค่ารังวัด`;
+      renderTypes();
+      renderIpSides();
+      const load = () => {
+        if (ipMaps) return;
+        ['ipMapA', 'ipMapB'].forEach(id => { byId(id).textContent = 'กำลังโหลดแผนที่...'; });
+        loadLeaflet().then(() => { if (!ipMaps) buildIpMaps(); }).catch(() => ['ipMapA', 'ipMapB'].forEach(id => {
+          byId(id).textContent = 'โหลดแผนที่ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วคลิกที่นี่อีกครั้ง หรือคลิกพื้นที่ว่างบนแผนผังหมุดด้านบนแทน';
+          byId(id).onclick = () => { byId(id).onclick = null; load(); };
+        }));
+      };
+      // map images are fetched only when the section comes near the screen
+      const seen = new IntersectionObserver(en => { if (en.some(x => x.isIntersecting)) { seen.disconnect(); load(); } }, { rootMargin: '300px' });
+      seen.observe(byId('interp'));
+    }
+
     // ---------- selection ----------
     function selectBenchmark(b) {
       selected = b;
@@ -894,6 +1277,7 @@
     byId('tableHead').innerHTML = ['หมุด', 'ชนิด', 'สถานที่ตั้ง', ...COLUMNS.map(y => OLD_COLUMNS[y] || y), 'ผลต่าง 61-69 (ซม.)', 'สถานะ', 'แผนที่'].map(t => `<th>${t}</th>`).join('');
     window.addEventListener('resize', () => { drawMap(); renderChart(); });
     renderKpis();
+    startInterpolation();
     setMapView('plot');
     populateTable();
     selectBenchmark(selected);
