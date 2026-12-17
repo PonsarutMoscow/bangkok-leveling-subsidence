@@ -2,7 +2,8 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- phones get the computer layout, scaled to fit; pinch to zoom -->
+  <meta name="viewport" content="width=1280">
   <title>ระบบวิเคราะห์อนุกรมเวลา (Time Series) การสำรวจระดับและการทรุดตัวของพื้นดิน | กรมแผนที่ทหาร</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -306,21 +307,6 @@
     canvas#mapCanvas { position: absolute; inset: 0; }
     @media (min-width: 1201px) { #ipQuick { display: none !important; } }  /* the right panel shows the same values */
     @media (max-width: 700px) { .ip-half { grid-template-columns: 1fr; } }
-    /* phones: tighter spacing, one control per row, small cards side by side */
-    @media (max-width: 700px) {
-      .header-bar { padding: 14px 12px !important; }
-      #kpis { grid-template-columns: 1fr 1fr !important; gap: 8px !important; margin-top: 10px !important; }
-      #kpis > :last-child { grid-column: 1 / -1; }
-      #kpis .kpi-card { padding: 10px 12px; }
-      .toolbar { padding: 10px 12px 0 !important; }
-      .toolbar > div { display: grid !important; grid-template-columns: auto minmax(0, 1fr); width: 100%; gap: 8px !important; }
-      .toolbar input, .toolbar select { width: 100% !important; min-width: 0; font-size: 16px; }  /* 16px stops iOS zooming on focus */
-      .toolbar > div > span { grid-column: 1 / -1; }
-      .main-grid { padding: 12px 8px; gap: 12px; }
-      .panel { padding: 12px; }
-      .panel-header { flex-wrap: wrap; gap: 8px; }
-      .main-grid .map-container { flex-basis: 65vh; min-height: 65vh; }
-    }
     .sat-legend { background: rgba(9, 27, 48, 0.9); color: #cbd5e1; border-radius: 8px; padding: 8px 12px; font-size: 11px; }
   </style>
 </head>
@@ -349,7 +335,7 @@
     <div id="kpis" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 18px;"></div>
   </header>
 
-  <div class="toolbar" style="padding: 16px 28px 0; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: space-between;">
+  <div style="padding: 16px 28px 0; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: space-between;">
     <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
       <label style="font-size: 13px; color: #94a3b8;" for="searchInput">ค้นหาหมุด/สถานที่:</label>
       <input type="text" id="searchInput" placeholder="เช่น BM.7, ลำลูกกา, ดอนเมือง" style="width: 240px;" oninput="applyFilters()">
@@ -1398,8 +1384,6 @@
     new ResizeObserver(() => { if (ipMaps) ipMaps.forEach(m => m.map.invalidateSize({ pan: false })); }).observe(byId('ipMapA'));
     selectBenchmark(selected);
     showRight('ip');
-    // the canvas plot only follows a mouse; phones start on the satellite map, which handles drag and pinch
-    if (matchMedia('(max-width: 700px)').matches) setMapView('all');
   </script>
 </body>
 </html>
