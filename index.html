@@ -279,7 +279,7 @@
     .ip-bar { width: 9px; border: 1px solid #07111e; border-radius: 3px 3px 0 0; position: absolute; bottom: 0; left: 0; }
     .panes { flex: 1; display: grid; }
     .panes > div { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; }
-    .panes > .off { visibility: hidden; }
+    .panes > .off { visibility: hidden; opacity: 0; pointer-events: none; }
     #tsPane .chart-container { flex: 1 0 auto; }
     #interp .ip-half { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
     #interp .ip-half + .ip-half { margin-top: 8px; padding-top: 8px; }
@@ -907,6 +907,7 @@
       [2548, ...YEARS].filter(y => y >= first).forEach(y => {
         cctx.beginPath(); cctx.moveTo(X(y), T); cctx.lineTo(X(y), T + plotH); cctx.stroke();
         if (X(y) - lastLabel >= 30) { cctx.fillText(y, X(y) - 12, h - 10); lastLabel = X(y); }
+        else cctx.fillText(y % 100, X(y) - 6, h - 10);  // no room for four digits
       });
 
       series.forEach(s => {
@@ -922,10 +923,11 @@
         s.pts.forEach(p => {
           cctx.beginPath(); cctx.arc(X(p.y), Y(p.v), 3.5, 0, Math.PI * 2);
           cctx.fillStyle = s.color; cctx.fill();
-          if (mode !== 'station' && X(p.y) - labelX >= 38) {
+          if (mode !== 'station') {
+            const low = X(p.y) - labelX < 38;  // too close to the label before: put it under the point
             cctx.fillStyle = '#f8fafc';
-            cctx.fillText(p.v.toFixed(isMm ? 1 : 3), X(p.y) - 14, Y(p.v) - 9);
-            labelX = X(p.y);
+            cctx.fillText(p.v.toFixed(isMm ? 1 : 3), X(p.y) - 14, Y(p.v) + (low ? 18 : -9));
+            if (!low) labelX = X(p.y);
           }
         });
       });
@@ -1384,8 +1386,7 @@
     setMapView('plot');
     populateTable();
     new ResizeObserver(() => { if (ipMaps) ipMaps.forEach(m => m.map.invalidateSize({ pan: false })); }).observe(byId('ipMapA'));
-    selectBenchmark(selected);
-    showRight('ip');
+    selectBenchmark(selected);  // opens on the Time Series tab
   </script>
 </body>
 </html>
