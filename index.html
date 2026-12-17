@@ -427,7 +427,7 @@
         <div style="flex: 1; min-height: 0; position: relative;"><canvas id="timeSeriesCanvas" style="position: absolute; inset: 0; width: 100%; height: 100%;"></canvas></div>
       </div>
       <div style="margin-top: 14px; background: rgba(9, 27, 48, 0.5); padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06); font-size: 12px; color: #cbd5e1;">
-        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <div id="stationRow" style="display: none; gap: 8px; flex-wrap: wrap; align-items: center;">
           <label for="stationSelect" style="font-weight: 700;">สถานีที่มีหมุดหลายชนิด:</label>
           <select id="stationSelect" onchange="selectStation(this.value)" style="max-width: 100%;"></select>
         </div>
@@ -853,6 +853,8 @@
       const { w, h } = fitCanvas(chartCanvas, cctx);
       cctx.clearRect(0, 0, w, h);
       const mode = byId('chartMode').value;
+      // the station picker only matters while comparing marks of one station
+      byId('stationRow').style.display = mode === 'station' ? 'flex' : 'none';
       let series, note = '', joins = [];
       if (mode === 'station') {
         const group = stationOf(selected);
